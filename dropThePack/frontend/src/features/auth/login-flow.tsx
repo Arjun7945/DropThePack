@@ -128,7 +128,7 @@ export function LoginFlow() {
               Send code <ArrowRight />
             </Button>
             <p className="flex items-center justify-center gap-2 text-xs text-muted">
-              <ShieldCheck className="size-3.5 text-brand-500" /> Your number is encrypted and never shown to partners.
+              <ShieldCheck className="size-3.5 text-brand-500" /> Your number is encrypted and shared only with people on the same delivery.
             </p>
           </motion.form>
         ) : (

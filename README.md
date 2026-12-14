@@ -14,7 +14,7 @@ also take it all the way.
 
 [Who it is for](#who-it-is-for) · [How a relay works](#how-a-relay-works) · [Sender](#the-senders-journey) ·
 [Partner](#the-delivery-partners-journey) · [Trust and safety](#trust-and-safety) ·
-[When plans change](#when-plans-change) · [Status](#project-status) · [Run it](#run-it)
+[When plans change](#when-plans-change) · [Status](#project-status) · [Project details](#project-details) · [Run it](#run-it)
 
 ## Who it is for
 
@@ -118,6 +118,15 @@ Planned in the product storyboard, not built yet:
 - Automatic removal of package photos 24 hours after a delivery closes
 - Bulk and repeat shipments for businesses
 - Turn-by-turn navigation inside the app (today it opens Google Maps)
+
+## Project details
+
+| | |
+|---|---|
+| **Project** | Drop the Pack, an MCA project |
+| **Name** | ARJUN PS |
+| **Enrollment number** | 242MCAN0403 |
+| **Batch** | MCA OLP OCT 2024 BATCH |
 
 ## Run it
 

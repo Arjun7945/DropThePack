@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ProjectCredit } from "@/components/brand/footer";
 import { LogoMark, Logo } from "@/components/brand/logo";
 import { RelayIllustration } from "@/components/brand/illustrations";
 import { Aurora } from "@/components/motion/aurora";
@@ -29,7 +30,7 @@ export default function LoginPage() {
         </div>
         <p className="relative text-xs text-white/50">Community parcel relay · Kerala</p>
       </aside>
-      <main className="relative flex items-center justify-center p-6">
+      <main className="relative flex flex-col items-center justify-center p-6 pb-24">
         <div className="absolute left-6 top-6 lg:hidden">
           <Logo />
         </div>
@@ -47,6 +48,7 @@ export default function LoginPage() {
             <LoginFlow />
           </Suspense>
         </div>
+        <ProjectCredit className="absolute inset-x-6 bottom-6" />
       </main>
     </div>
   );

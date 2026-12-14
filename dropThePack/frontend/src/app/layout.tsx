@@ -4,6 +4,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/providers/providers";
+import { project } from "@/lib/project";
 import { themeBootScript } from "@/lib/theme/theme";
 
 export const metadata: Metadata = {
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
   description:
     "Send parcels across town and between cities through verified people already travelling that way. Live tracking, handover codes, photo proof at every step.",
   applicationName: "Drop the Pack",
+  authors: [{ name: project.author }],
   icons: { icon: "/icon.svg" },
   openGraph: {
     title: "Drop the Pack",

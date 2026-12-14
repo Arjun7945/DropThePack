@@ -1,8 +1,7 @@
 "use client";
 
-import { ArrowRight, Code2, Heart } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { Logo } from "@/components/brand/logo";
 import { Magnetic } from "@/components/motion/interactive";
 import { Marquee } from "@/components/motion/marquee";
 import { Reveal } from "@/components/motion/reveal";
@@ -53,21 +52,5 @@ export function FinalCta() {
         </div>
       </Reveal>
     </section>
-  );
-}
-
-export function Footer() {
-  return (
-    <footer className="border-t border-border py-12">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-4 sm:flex-row sm:px-6">
-        <Logo />
-        <p className="flex items-center gap-1.5 text-sm text-muted">
-          Built with <Heart className="size-3.5 fill-rose-500 text-rose-500" /> as an MCA project · Next.js + Spring Boot + PostGIS
-        </p>
-        <span className="flex items-center gap-2 text-sm text-muted">
-          <Code2 className="size-4" /> Community parcel relay
-        </span>
-      </div>
-    </footer>
   );
 }

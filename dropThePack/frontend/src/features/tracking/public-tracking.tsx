@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { use, useState } from "react";
 import { browser } from "react-dom";
 import { toast } from "sonner";
+import { ProjectCredit } from "@/components/brand/footer";
 import { Logo } from "@/components/brand/logo";
 import { MapView } from "@/components/map/map-view";
 import { Aurora } from "@/components/motion/aurora";
@@ -60,6 +61,7 @@ export function PublicTracking() {
         ) : (
           <Body t={q.data} now={now} onRate={() => setRating(true)} onReport={() => setReport(true)} />
         )}
+        <ProjectCredit className="border-t border-border pt-5" />
       </div>
       <RateDialog token={token} open={rating} onOpenChange={setRating} />
       <ReportDialog token={token} open={report} onOpenChange={setReport} />

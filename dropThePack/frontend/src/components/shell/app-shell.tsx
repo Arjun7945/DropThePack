@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { use, useEffect, type ReactNode } from "react";
 import { browser } from "react-dom";
+import { ProjectCredit } from "@/components/brand/footer";
 import { Logo } from "@/components/brand/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { Aurora } from "@/components/motion/aurora";
@@ -135,6 +136,9 @@ function SignedInShell({ children }: { children: ReactNode }) {
             {children}
           </motion.div>
         </ProfileGate>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <ProjectCredit className="border-t border-border pt-5" />
+        </div>
       </main>
 
       {/* mobile bottom bar */}

@@ -1,6 +1,7 @@
+import { Footer } from "@/components/brand/footer";
 import { Audiences } from "@/components/landing/audiences";
 import { BoardShowcase } from "@/components/landing/board-showcase";
-import { CityMarquee, FinalCta, Footer } from "@/components/landing/cta-footer";
+import { CityMarquee, FinalCta } from "@/components/landing/cta-footer";
 import { Features } from "@/components/landing/features";
 import { Hero } from "@/components/landing/hero";
 import { LandingNav } from "@/components/landing/landing-nav";
