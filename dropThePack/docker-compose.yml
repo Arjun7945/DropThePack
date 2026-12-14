@@ -1,0 +1,172 @@
+# Local stack: PostGIS + the Spring Boot backend + the Next.js web app (+ MinIO for S3-compatible storage).
+#
+#   cp .env.example .env      # fill in the secrets
+#   docker compose up --build
+#   open http://localhost:3000
+#   docker compose --profile s3 up --build   # also start MinIO (set DTP_STORAGE_PROVIDER=s3)
+#
+# Every credential comes from .env; nothing secret is written here.
+
+name: dropthepack
+
+# Container logs are kept by Docker up to 3 x 10 MB each, so they never fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    logging: *logging
+    # time to write everything to disk when stopping; killed earlier, it has to recover on the next start
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dropthepack}
+      POSTGRES_USER: ${POSTGRES_USER:-dtp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  minio:
+    image: minio/minio:latest
+    profiles: ["s3"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${DTP_S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${DTP_S3_SECRET_KEY:-change-me-please}
+    volumes:
+      - minio-data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+  minio-init:
+    image: minio/mc:latest
+    profiles: ["s3"]
+    depends_on: [minio]
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD}; do sleep 2; done;
+      mc mb --ignore-existing local/$${BUCKET}"
+    environment:
+      MINIO_ROOT_USER: ${DTP_S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${DTP_S3_SECRET_KEY:-change-me-please}
+      BUCKET: ${DTP_S3_BUCKET:-dropthepack}
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    logging: *logging
+    stop_grace_period: 40s
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DTP_DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-dropthepack}
+      DTP_DB_USER: ${POSTGRES_USER:-dtp}
+      DTP_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DTP_WEB_APP_URL: ${DTP_WEB_APP_URL:-http://localhost:3000}
+      DTP_CORS_ORIGINS: ${DTP_CORS_ORIGINS:-http://localhost:3000}
+      # one JSON object per line (Elastic Common Schema); every MDC entry (requestId, userId, ...) is a field
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOGGING_STRUCTURED_FORMAT_CONSOLE:-ecs}
+    volumes:
+      - media-data:/app/data/media
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # The browser opens the WebSocket itself, so this is the backend address as the browser sees it.
+        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8080/ws}
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:-}
+        NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: ${NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID:-}
+        NEXT_PUBLIC_MAP_STYLE_URL: ${NEXT_PUBLIC_MAP_STYLE_URL:-}
+        NEXT_PUBLIC_MAP_STYLE_URL_DARK: ${NEXT_PUBLIC_MAP_STYLE_URL_DARK:-}
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:-}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-}
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:-}
+        NEXT_PUBLIC_FIREBASE_SENDER_ID: ${NEXT_PUBLIC_FIREBASE_SENDER_ID:-}
+        NEXT_PUBLIC_FIREBASE_VAPID_KEY: ${NEXT_PUBLIC_FIREBASE_VAPID_KEY:-}
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      # REST calls go browser -> web app -> backend over the compose network.
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+
+  # ---- logs: Loki stores, Alloy collects (from the Docker socket), Grafana shows ------------------------------
+  #   docker compose --profile observability up -d      then open http://localhost:3030
+  loki:
+    image: grafana/loki:3.7.11
+    profiles: ["observability"]
+    restart: unless-stopped
+    logging: *logging
+    command: -config.file=/etc/loki/loki.yaml
+    volumes:
+      - ./observability/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [loki]
+    command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # read-only access to container logs; Alloy needs nothing else from Docker
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    profiles: ["observability"]
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [loki]
+    environment:
+      # local development only: no login, and the port below is bound to this machine only
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      # visitors may look at everything and run queries in Explore, but not change settings
+      GF_USERS_VIEWERS_CAN_EDIT: "true"
+      GF_DATABASE_WAL: "true"
+      # Grafana announces many of its own internal steps as warnings; only real errors matter here
+      GF_LOG_LEVEL: error
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/requests.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3030}:3000"
+
+volumes:
+  db-data:
+  minio-data:
+  media-data:
+  loki-data:
+  alloy-data:
+  grafana-data:

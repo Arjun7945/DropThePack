@@ -1,0 +1,174 @@
+# Drop the Pack backend configuration.
+# Every secret is read from an environment variable; see .env.example for the full list.
+spring:
+  application:
+    name: dropthepack
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DTP_DB_URL:jdbc:postgresql://localhost:5432/dropthepack}
+    username: ${DTP_DB_USER:dtp}
+    password: ${DTP_DB_PASSWORD:dtp}
+    hikari:
+      maximum-pool-size: ${DTP_DB_POOL_SIZE:20}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+        jdbc.batch_size: 50
+        order_inserts: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: true
+      republish-outstanding-events-on-restart: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+  error:
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# The API description is for development. Switch it off (DTP_API_DOCS_ENABLED=false) on a public server.
+springdoc:
+  api-docs:
+    enabled: ${DTP_API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${DTP_API_DOCS_ENABLED:true}
+    path: /swagger-ui.html
+
+# Logging. Readable text by default (local runs). Docker sets LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs for one JSON
+# object per line, where every MDC entry (requestId, userId, http.status, durationMs, ...) is its own field.
+# Loggers: http.request (one line per request), http.outbound (calls to providers), ws (socket lifecycle),
+# job (scheduled jobs), client.browser (errors reported by the web app).
+logging:
+  pattern:
+    # shown in the text format between the level and the logger: [requestId userId]
+    correlation: "[%X{requestId:-} %X{userId:-}] "
+  level:
+    com.dropthepack: INFO
+    http.request: INFO
+    # only says that PostGIS is already installed when a new database is created
+    org.flywaydb.core.internal.proprietaryStubs: ERROR
+    http.outbound: INFO
+    ws: INFO
+    job: INFO
+    client.browser: INFO
+
+dtp:
+  # production refuses to start with an offline (fake/log) integration and never shows one-time codes on screen
+  environment: ${DTP_ENVIRONMENT:development}
+  public-base-url: ${DTP_PUBLIC_BASE_URL:http://localhost:8080}
+  # the Next.js web app: receiver tracking links and the KYC return page point here
+  web-app-url: ${DTP_WEB_APP_URL:http://localhost:3000}
+  admin-phones: ${DTP_ADMIN_PHONES:}
+  security:
+    jwt-secret: ${DTP_JWT_SECRET:}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    encryption-key: ${DTP_ENCRYPTION_KEY:}
+    hmac-key: ${DTP_HMAC_KEY:}
+    cors-allowed-origins: ${DTP_CORS_ORIGINS:http://localhost:3000}
+
+  # fake/log/local = runs offline for development and demos; switch each to the real provider per environment
+  integrations:
+    routes: ${DTP_ROUTES_PROVIDER:fake}     # fake | google
+    sms: ${DTP_SMS_PROVIDER:log}            # log | msg91
+    payment: ${DTP_PAYMENT_PROVIDER:fake}   # fake | razorpay
+    kyc: ${DTP_KYC_PROVIDER:fake}           # fake | setu
+    push: ${DTP_PUSH_PROVIDER:log}          # log | fcm
+    storage: ${DTP_STORAGE_PROVIDER:local}  # local | s3
+
+  google:
+    api-key: ${GOOGLE_MAPS_API_KEY:}
+    region-code: in
+  msg91:
+    auth-key: ${MSG91_AUTH_KEY:}
+    login-otp-template-id: ${MSG91_LOGIN_OTP_TEMPLATE_ID:}
+    delivery-otp-template-id: ${MSG91_DELIVERY_OTP_TEMPLATE_ID:}
+    tracking-link-template-id: ${MSG91_TRACKING_TEMPLATE_ID:}
+    base-url: https://control.msg91.com
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+    payout-account-number: ${RAZORPAYX_ACCOUNT_NUMBER:}   # RazorpayX current account used for partner payouts
+    base-url: https://api.razorpay.com
+  setu:
+    client-id: ${SETU_CLIENT_ID:}
+    client-secret: ${SETU_CLIENT_SECRET:}
+    product-instance-id: ${SETU_PRODUCT_INSTANCE_ID:}
+    base-url: ${SETU_BASE_URL:https://dg-sandbox.setu.co}
+  firebase:
+    credentials-file: ${FIREBASE_CREDENTIALS_FILE:}
+    project-id: ${FIREBASE_PROJECT_ID:}
+  storage:
+    bucket: ${DTP_S3_BUCKET:dropthepack}
+    endpoint: ${DTP_S3_ENDPOINT:}
+    region: ${DTP_S3_REGION:ap-south-1}
+    access-key: ${DTP_S3_ACCESS_KEY:}
+    secret-key: ${DTP_S3_SECRET_KEY:}
+    local-dir: ${DTP_LOCAL_STORAGE_DIR:./data/media}
+    url-ttl: 10m
+
+  matching:
+    quick:  { corridor-half-width-meters: 2000, pickup-radius-meters: 3000, max-handover-wait: 15m, schedule-slack: 0.10, price-multiplier: 1.6, matching-allowance: 1h }
+    medium: { corridor-half-width-meters: 3000, pickup-radius-meters: 5000, max-handover-wait: 30m, schedule-slack: 0.15, price-multiplier: 1.2, matching-allowance: 4h }
+    normal: { corridor-half-width-meters: 5000, pickup-radius-meters: 8000, max-handover-wait: 90m, schedule-slack: 0.25, price-multiplier: 1.0, matching-allowance: 24h }
+    min-progress-meters: 2000
+    drop-snap-meters: 300
+    duty-idle-timeout: 8h      # a partner the app has not heard from for this long goes off duty
+    handover-buffer: 5m
+    payment-window: 30m
+    replacement-boost-after: 10m
+    replacement-escalate-after: 30m
+    replacement-boost: 2.0
+    replacement-boost-second: 2.5
+    late-grace: 5m
+
+  pricing:
+    base-paise: 3000          # Rs 30
+    per-km-paise: 600         # Rs 6 per km
+    per-kg-paise: 1000        # Rs 10 per kg
+    min-paise: 4000           # Rs 40
+    platform-fee-basis-points: 1500   # 15% on top of the delivery charge
+    cancel-after-active-fee-paise: 2000
+    return-reward-multiplier: 1.3
+
+  rules:
+    kyc-required-for-sender: ${DTP_KYC_REQUIRED_FOR_SENDER:true}
+    partner-auto-approve: ${DTP_PARTNER_AUTO_APPROVE:true}
+    cancel-cutoff-minutes: 10
+    penalty-avoidable-small: 5
+    penalty-avoidable: 10
+    penalty-late: 20
+    reward-leg-completed: 2
+    penalty-leg-late: 5
+    code-ttl: 6h
+    otp-ttl: 10m
+    max-code-attempts: 5
+    max-otp-resends: 3

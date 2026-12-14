@@ -1,0 +1,61 @@
+// Grafana Alloy: reads the logs of this compose project's app containers from the Docker socket and ships them to
+// Loki. Only three labels are added (service, instance, level), to keep Loki fast; everything else (requestId, userId,
+// http.status, durationMs, ...) stays inside the JSON line and is queried with `| json`.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=dropthepack"]
+  }
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  // a rebuilt container is a new stream, so its lines never arrive "behind" those of the one it replaced
+  rule {
+    source_labels = ["__meta_docker_container_id"]
+    regex         = "(.{12}).*"
+    target_label  = "instance"
+  }
+
+  // the app only: not the log stack's own containers
+  rule {
+    source_labels = ["service"]
+    regex         = "backend|frontend|db|minio"
+    action        = "keep"
+  }
+}
+
+// Only the containers kept above. Reading the log stack's own containers as well would feed Loki its own errors.
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.levels.receiver]
+}
+
+loki.process "levels" {
+  // backend and web app lines are ECS JSON: {"log":{"level":"WARN",...},...}; other lines get no level label
+  stage.json {
+    expressions = { level = "log.level" }
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+.env.*
+!.env.example
+npm-debug.log*
+coverage
+public/maplibre-gl-worker.mjs
+*.tsbuildinfo
