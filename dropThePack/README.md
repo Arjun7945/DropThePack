@@ -185,8 +185,6 @@ account to the partner's UPI ID or bank account, and marked paid when RazorpayX 
    Anyone can report an incident. Stalled legs are boosted and escalated to
    support.
 
-The full design is in the architecture document:
-https://claude.ai/artifact/PcJhdXzN4jwpEC8hTGvgMj
 
 ## Verifying a change
 
