@@ -20,7 +20,7 @@ const start = [
 
 const details = [
   { label: "Name", value: project.author },
-  { label: "Enrollment no.", value: project.enrollmentNumber },
+  { label: "Register no.", value: project.registerNumber },
   { label: "Batch", value: project.batch },
 ];
 
@@ -114,7 +114,7 @@ export function ProjectCredit({ className }: { className?: string }) {
         © {project.year} Drop the Pack · MCA project by <span className="font-semibold text-foreground">{project.author}</span>
       </p>
       <p>
-        {project.enrollmentNumber} · {project.batch}
+        Register no. {project.registerNumber} · {project.batch}
       </p>
     </footer>
   );

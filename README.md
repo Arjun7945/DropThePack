@@ -125,7 +125,7 @@ Planned in the product storyboard, not built yet:
 |---|---|
 | **Project** | Drop the Pack, an MCA project |
 | **Name** | ARJUN PS |
-| **Enrollment number** | 242MCAN0403 |
+| **Register number** | 242MCAN0403 |
 | **Batch** | MCA OLP OCT 2024 BATCH |
 
 ## Run it
